@@ -14,6 +14,10 @@ part-way back, but the broken $60,000 level now caps rallies.
 
 import os
 
+# Bounty gate: the entry must be UTF-8 text of 1 to 280 characters.
+MIN_ENTRY_CHARS = 1
+MAX_ENTRY_CHARS = 280
+
 # Deterministic by construction: the entry is a fixed string, there is no
 # randomness, no clock or input read, and no network access, so every run
 # writes byte-identical output.
@@ -37,18 +41,35 @@ ENTRY = (
 #   (a close below $50,800 breaks the low and kills the call).
 
 
+def validate(entry: str) -> str:
+    """Check the entry against the bounty gate before it is written.
+
+    The gate is a plain character count on the Python string (not bytes):
+    at least MIN_ENTRY_CHARS and at most MAX_ENTRY_CHARS characters, with
+    no leading or trailing whitespace. Returns the entry unchanged so the
+    caller can pass the validated value straight on to the writer.
+    """
+    assert MIN_ENTRY_CHARS <= len(entry) <= MAX_ENTRY_CHARS, (
+        f"entry is {len(entry)} chars, must be "
+        f"{MIN_ENTRY_CHARS}-{MAX_ENTRY_CHARS}"
+    )
+    assert entry == entry.strip() and entry, "entry must not be blank or padded"
+    return entry
+
+
 def main() -> None:
-    # Guard the bounty gate: UTF-8 text of 1 to 280 characters.
-    assert 1 <= len(ENTRY) <= 280, f"entry is {len(ENTRY)} chars"
-    assert ENTRY == ENTRY.strip() and ENTRY
+    entry = validate(ENTRY)
     out_dir = os.environ["MAKEFUN_OUTPUT_DIR"]
     path = os.path.join(out_dir, "entry.txt")
+    # The file holds exactly the validated entry: one forecast, no header
+    # or trailing newline, so the on-disk bytes are the 261-char string
+    # the gate counted — nothing added, nothing trimmed.
     with open(path, "w", encoding="utf-8") as f:
-        f.write(ENTRY)
+        f.write(entry)
     with open(path, "r", encoding="utf-8") as f:
-        assert f.read() == ENTRY, "entry.txt does not match ENTRY"
+        assert f.read() == entry, "entry.txt does not match ENTRY"
     os.chmod(path, 0o644)
-    print(f"wrote {len(ENTRY)} chars to {path}")
+    print(f"wrote {len(entry)} chars to {path}")
 
 
 if __name__ == "__main__":
